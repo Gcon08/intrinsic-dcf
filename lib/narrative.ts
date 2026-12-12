@@ -37,7 +37,12 @@ export function explain(input: {
   const v = verdictFor(r.upside);
 
   // 1. The headline, in words.
-  if (v === "fair") {
+  if (r.perShare <= 0) {
+    out.push({
+      lead: "The short version.",
+      body: `On these assumptions the model values ${name}'s shares below zero: the cash the business is expected to produce, less its debt, doesn't cover what it owes. A share can't actually be worth less than nothing, so read this as "the model can't justify any price" rather than as a target. The market at ${money(price, { compact: false })} is betting on a turnaround these inputs don't include.`,
+    });
+  } else if (v === "fair") {
     out.push({
       lead: "The short version.",
       body: `At ${money(price, { compact: false })}, ${ticker} sits within ${pct(gap, 0)} of the ${money(r.perShare, { compact: false })} this model arrives at. That's well inside the margin of error of any DCF, so the honest reading is that the market's expectations look about the same as the assumptions on this page.`,

@@ -1,4 +1,13 @@
-import { companyFactsFor, extract, NotFoundError, secSymbol } from "./edgar";
+import {
+  companyFactsFor,
+  extract,
+  filesUnderIfrs,
+  isBank,
+  mergeFacts,
+  NotFoundError,
+  predecessorFacts,
+  secSymbol,
+} from "./edgar";
 import { marketSnapshot, tenYearYield } from "./market";
 import type { Fundamentals } from "./types";
 
@@ -11,21 +20,46 @@ export async function loadFundamentals(rawTicker: string): Promise<Fundamentals>
   // Finnhub writes share classes with a dot (BRK.B); the SEC with a dash (BRK-B).
   const ticker = secSymbol(cleaned).replace(/-/g, ".");
 
-  const [facts, market, rf] = await Promise.all([
+  const [ownFacts, market, rf] = await Promise.all([
     companyFactsFor(ticker),
     marketSnapshot(ticker),
     tenYearYield(),
   ]);
-  const ex = extract(facts);
+  let facts = ownFacts;
+  let ex = extract(facts);
+  const notes: string[] = [];
 
+  if (isBank(facts)) {
+    throw new NotFoundError(
+      `${ticker} is a bank. Banks lend out their customers' deposits, so their cash flow doesn't separate operations from financing and a free-cash-flow DCF gives meaningless results. Banks are usually valued on earnings, dividends or book value instead.`,
+    );
+  }
+  if (ex.history.length < 2) {
+    // A new holding company (e.g. ExxonMobil's 2026 reorganization) starts with no annual
+    // filings of its own; borrow the history of the company it replaced.
+    const prior = await predecessorFacts(facts).catch(() => null);
+    if (prior) {
+      facts = mergeFacts(prior, facts);
+      ex = extract(facts);
+      notes.push(`Earlier years come from ${prior.entityName}, the company ${facts.entityName} replaced.`);
+    }
+  }
   if (ex.history.length < 2) {
     throw new NotFoundError(
-      `${ticker} hasn't filed enough annual cash flow data with the SEC to build a model (new listings and foreign filers often haven't).`,
+      filesUnderIfrs(facts)
+        ? `${ticker} is a foreign company that reports to the SEC under international accounting rules (IFRS), usually in its home currency. This app reads US-GAAP filings in dollars, so it can't model ${ticker} yet.`
+        : `${ticker} hasn't filed enough annual cash flow data with the SEC to build a model. Recent listings need at least two annual reports, and some foreign companies don't file them in a form we can read.`,
+    );
+  }
+  const latestYear = ex.history.at(-1)!.year;
+  if (latestYear < new Date().getUTCFullYear() - 3) {
+    throw new NotFoundError(
+      `The most recent annual report from ${ticker} that we can read is from ${latestYear}, too old to value the company today. This usually means it now files under international accounting rules or stopped filing with the SEC.`,
     );
   }
   if (!market.price) throw new NotFoundError(`No current price found for ${ticker}.`);
 
-  const notes = [...ex.notes];
+  notes.push(...ex.notes);
   if (market.currency && market.currency !== "USD") {
     notes.push(`Price is quoted in ${market.currency} but filings are in USD; per-share comparisons may be off.`);
   }
@@ -39,7 +73,6 @@ export async function loadFundamentals(rawTicker: string): Promise<Fundamentals>
       notes.push("The SEC filing's share count didn't match the market's, so shares outstanding come from Finnhub.");
     }
   }
-  const latestYear = ex.history.at(-1)!.year;
   if (latestYear < new Date().getUTCFullYear() - 2) {
     notes.push(`The most recent annual filing with cash flow data is from ${latestYear}, so this model is out of date.`);
   }
