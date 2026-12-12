@@ -82,3 +82,35 @@ describe("Treasury CSV", () => {
     expect(parseTreasuryCsv(csv)).toEqual({ rate: 0.0488, asOf: "2026-12-11" });
   });
 });
+
+import { secSymbol } from "@/lib/edgar";
+
+describe("ticker normalisation", () => {
+  it("maps share-class spellings to the SEC's dash form", () => {
+    expect(secSymbol("brk.b")).toBe("BRK-B");
+    expect(secSymbol(" BRK/B ")).toBe("BRK-B");
+    expect(secSymbol("BF-B")).toBe("BF-B");
+    expect(secSymbol("aapl")).toBe("AAPL");
+  });
+});
+
+describe("debt reported only annually", () => {
+  it("falls back to the latest 10-K debt figure when the 10-Q doesn't tag it", () => {
+    const f: CompanyFacts = {
+      cik: 2,
+      entityName: "Annual Debt Co",
+      facts: {
+        "us-gaap": {
+          NetCashProvidedByUsedInOperatingActivities: { units: { USD: [fy("2022-01-01", "2022-12-31", 10, "2023-02-01"), fy("2023-01-01", "2023-12-31", 12, "2024-02-01")] } },
+          CashAndCashEquivalentsAtCarryingValue: { units: { USD: [inst("2023-12-31", 5, "2024-02-01", "10-K"), inst("2024-06-30", 6, "2024-08-01")] } },
+          LongTermDebt: { units: { USD: [inst("2023-12-31", 40, "2024-02-01", "10-K")] } },
+        },
+      },
+    };
+    const ex = extract(f);
+    expect(ex.balanceSheetDate).toBe("2024-06-30");
+    expect(ex.cash).toBe(6);
+    expect(ex.totalDebt).toBe(40);
+    expect(ex.notes.join(" ")).toMatch(/2023-12-31/);
+  });
+});

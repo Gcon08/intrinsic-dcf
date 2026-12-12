@@ -139,7 +139,7 @@ export function Bridge({
 export function RangeLine({ value, price, lo, hi }: { value: number; price: number; lo: number; hi: number }) {
   const min = Math.min(lo, value, price) * 0.85;
   const max = Math.max(hi, value, price) * 1.1;
-  const frac = (v: number) => (v - Math.max(min, 0)) / (max - Math.max(min, 0));
+  const frac = (v: number) => Math.min(1, Math.max(0, (v - Math.max(min, 0)) / (max - Math.max(min, 0))));
   const p = (v: number) => `${frac(v) * 100}%`;
   const near = Math.abs(value - price) / (max - min) < 0.14;
   const flipValue = (near && value < price) || frac(value) > 0.72;

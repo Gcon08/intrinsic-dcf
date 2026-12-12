@@ -21,12 +21,28 @@ function Home() {
   const load = useCallback(async (ticker: string) => {
     setState({ kind: "loading", ticker });
     try {
-      const res = await fetch(`/api/valuation?ticker=${encodeURIComponent(ticker)}`);
-      const json = await res.json();
-      if (!res.ok) setState({ kind: "error", message: json.error, setup: json.setup });
+      const res = await fetch(`/api/valuation?ticker=${encodeURIComponent(ticker)}`, {
+        signal: AbortSignal.timeout(45_000),
+      });
+      const json = await res.json().catch(() => null);
+      if (!json) {
+        setState({
+          kind: "error",
+          message:
+            res.status === 504
+              ? "The data sources took too long to answer. Try again in a moment."
+              : `The server returned an unexpected response (${res.status}). Try again in a moment.`,
+        });
+      } else if (!res.ok) setState({ kind: "error", message: json.error ?? "Something went wrong.", setup: json.setup });
       else setState({ kind: "ready", data: json });
-    } catch {
-      setState({ kind: "error", message: "Couldn't reach the server. Is it running?" });
+    } catch (err) {
+      setState({
+        kind: "error",
+        message:
+          err instanceof DOMException && err.name === "TimeoutError"
+            ? "That took too long. The SEC or Finnhub may be slow right now; try again."
+            : "Couldn't reach the server. Check your connection and try again.",
+      });
     }
   }, []);
 

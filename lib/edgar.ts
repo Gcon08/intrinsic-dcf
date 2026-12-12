@@ -131,8 +131,19 @@ export function instantSeries(facts: CompanyFacts, tags: readonly string[]): Map
   return out;
 }
 
-function latestOn(series: Map<string, number>, date: string): number | null {
-  return series.get(date) ?? null;
+/**
+ * The value at `date`, or failing that the most recent value in the year
+ * before it. Many companies tag debt only in their annual 10-K, so a strict
+ * same-date match would silently treat their debt as zero after each 10-Q.
+ */
+function latestOn(series: Map<string, number>, date: string, windowDays = 370): { val: number; date: string } | null {
+  let best: string | null = null;
+  for (const d of series.keys()) {
+    if (d > date) continue;
+    if ((Date.parse(date) - Date.parse(d)) / 86_400_000 > windowDays) continue;
+    if (!best || d > best) best = d;
+  }
+  return best ? { val: series.get(best)!, date: best } : null;
 }
 
 export type EdgarExtract = {
@@ -182,18 +193,27 @@ export function extract(facts: CompanyFacts, maxYears = 5): EdgarExtract {
   let totalDebt = 0;
   if (balanceSheetDate) {
     cash =
-      (latestOn(cashSeries, balanceSheetDate) ?? 0) +
-      (latestOn(instantSeries(facts, TAGS.shortTermInvestments), balanceSheetDate) ?? 0);
+      (latestOn(cashSeries, balanceSheetDate, 0)?.val ?? 0) +
+      (latestOn(instantSeries(facts, TAGS.shortTermInvestments), balanceSheetDate, 0)?.val ?? 0);
+
     const ltTotal = latestOn(instantSeries(facts, TAGS.longTermDebtTotal), balanceSheetDate);
     const ltNon = latestOn(instantSeries(facts, TAGS.longTermDebtNoncurrent), balanceSheetDate);
     const ltCur = latestOn(instantSeries(facts, TAGS.longTermDebtCurrent), balanceSheetDate);
+    const splitDate = [ltNon?.date, ltCur?.date].filter(Boolean).sort().at(-1) ?? null;
+    // Use whichever presentation of long-term debt was reported most recently.
+    const useSplit = splitDate != null && (!ltTotal || splitDate > ltTotal.date);
+    const longTerm = useSplit
+      ? (ltNon && ltNon.date === splitDate ? ltNon.val : 0) + (ltCur && ltCur.date === splitDate ? ltCur.val : 0)
+      : (ltTotal?.val ?? 0);
+    const longTermDate = useSplit ? splitDate : (ltTotal?.date ?? null);
     const st = (["CommercialPaper", "ShortTermBorrowings"] as const)
-      .map((t) => latestOn(instantSeries(facts, [t]), balanceSheetDate) ?? 0)
+      .map((t) => latestOn(instantSeries(facts, [t]), balanceSheetDate, 0)?.val ?? 0)
       .reduce((a, b) => a + b, 0);
-    const longTerm = ltTotal ?? (ltNon ?? 0) + (ltCur ?? 0);
     totalDebt = longTerm + st;
-    if (ltTotal == null && ltNon == null && ltCur == null) {
-      notes.push("No long-term debt was tagged on the latest balance sheet; treated as zero.");
+    if (!longTermDate) {
+      notes.push("No long-term debt was tagged in the last year of filings; treated as zero.");
+    } else if (longTermDate !== balanceSheetDate) {
+      notes.push(`Long-term debt is from the ${longTermDate} balance sheet, the latest that broke it out.`);
     }
   }
 
@@ -250,7 +270,7 @@ export async function tickerList(): Promise<TickerEntry[]> {
 }
 
 export async function searchTickers(q: string, limit = 8): Promise<SearchHit[]> {
-  const query = q.trim().toUpperCase();
+  const query = secSymbol(q);
   if (!query) return [];
   const list = await tickerList();
   const exact: SearchHit[] = [];
@@ -260,7 +280,7 @@ export async function searchTickers(q: string, limit = 8): Promise<SearchHit[]> 
     const hit = { ticker: e.ticker, name: titleCase(e.title) };
     if (e.ticker === query) exact.push(hit);
     else if (e.ticker.startsWith(query)) prefix.push(hit);
-    else if (query.length > 2 && e.title.toUpperCase().includes(query)) name.push(hit);
+    else if (query.length > 2 && e.title.toUpperCase().includes(q.trim().toUpperCase())) name.push(hit);
   }
   prefix.sort((a, b) => a.ticker.length - b.ticker.length);
   return [...exact, ...prefix, ...name].slice(0, limit);
@@ -268,9 +288,12 @@ export async function searchTickers(q: string, limit = 8): Promise<SearchHit[]> 
 
 const factsCache = new Map<number, { at: number; facts: CompanyFacts }>();
 
+/** SEC writes share classes with a dash (BRK-B); people type BRK.B, BRK/B or BRK B. */
+export const secSymbol = (t: string) => t.trim().toUpperCase().replace(/[./ ]/g, "-");
+
 export async function companyFactsFor(ticker: string): Promise<CompanyFacts> {
   const list = await tickerList();
-  const entry = list.find((e) => e.ticker === ticker.toUpperCase());
+  const entry = list.find((e) => e.ticker === secSymbol(ticker));
   if (!entry) throw new NotFoundError(`No SEC filer found for ${ticker.toUpperCase()}.`);
   const cached = factsCache.get(entry.cik_str);
   if (cached && Date.now() - cached.at < 6 * 3600_000) return cached.facts;

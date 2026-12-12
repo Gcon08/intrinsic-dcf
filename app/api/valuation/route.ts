@@ -4,6 +4,7 @@ import { loadFundamentals } from "@/lib/load";
 import { SAMPLE } from "@/lib/sample";
 
 export const dynamic = "force-dynamic";
+export const maxDuration = 30;
 
 export async function GET(req: Request) {
   const ticker = new URL(req.url).searchParams.get("ticker") ?? "";
