@@ -16,6 +16,7 @@ export default function SearchBar({
   const [hits, setHits] = useState<SearchHit[]>([]);
   const [active, setActive] = useState(-1);
   const [open, setOpen] = useState(false);
+  const [hitsFor, setHitsFor] = useState("");
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
 
   useEffect(() => setValue(initial === "sample" ? "" : initial), [initial]);
@@ -31,6 +32,7 @@ export default function SearchBar({
       try {
         const res = await fetch(`/api/search?q=${encodeURIComponent(q)}`);
         setHits(res.ok ? await res.json() : []);
+        setHitsFor(q.toUpperCase());
         setActive(-1);
       } catch {
         setHits([]);
@@ -53,7 +55,13 @@ export default function SearchBar({
       role="search"
       onSubmit={(e) => {
         e.preventDefault();
-        submit(active >= 0 && hits[active] ? hits[active].ticker : value);
+        if (active >= 0 && hits[active]) return submit(hits[active].ticker);
+        // Typed something that isn't a ticker ("apple", "brk")? Take the top suggestion.
+        const typed = value.trim().toUpperCase();
+        const symbol = typed.replace(/[./ ]/g, "-");
+        const isExact = hits.some((h) => h.ticker === symbol);
+        if (!isExact && typed !== "SAMPLE" && hitsFor === typed && hits[0]) return submit(hits[0].ticker);
+        submit(value);
       }}
     >
       <label htmlFor="ticker" className="search-label">

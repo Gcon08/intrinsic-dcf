@@ -92,15 +92,23 @@ export function deriveDefaults(f: Fundamentals, history: HistoryRow[]): DefaultS
   const revCagr = revenueCagr(f.history);
   // Start from revenue growth, which is far less noisy than FCF growth, and keep
   // it inside a range that a mature public company can plausibly sustain for five years.
-  const growth = revCagr == null ? 0.05 : clamp(revCagr, 0, 0.15);
-  const growthNote =
+  const revenueGrowth = revCagr == null ? 0.05 : clamp(revCagr, 0, 0.15);
+  const revenueNote =
     revCagr == null
       ? "Not enough revenue history, so we start at 5%."
-      : revCagr === growth
+      : revCagr === revenueGrowth
         ? `Matches revenue growth over the last ${spanYears(f.history)} years.`
-        : `Revenue grew ${pct(revCagr)} a year; we capped the starting point at ${pct(growth)}.`;
+        : `Revenue grew ${pct(revCagr)} a year; we capped the starting point at ${pct(revenueGrowth)}.`;
 
   const latest = history[history.length - 1];
+  const basis: FcfBasis = latest?.fcf != null && latest.fcf > 0 ? "latest" : "average";
+  const startingFcf = baseFcfFor(history, basis) ?? 0;
+  // Growing a negative cash flow only digs the hole deeper, so start such companies flat.
+  const burning = startingFcf < 0;
+  const growth = burning ? 0 : revenueGrowth;
+  const growthNote = burning
+    ? "Starting free cash flow is negative, so we hold it flat rather than grow the loss."
+    : revenueNote;
   const taxRate = medianTax(f.history) ?? STATUTORY_TAX;
   const taxNote =
     medianTax(f.history) == null
@@ -121,13 +129,10 @@ export function deriveDefaults(f: Fundamentals, history: HistoryRow[]): DefaultS
   const beta = f.beta ?? 1;
   const riskFree = f.riskFreeRate ?? FALLBACK_RISK_FREE;
 
-  const basis: FcfBasis =
-    latest?.fcf != null && latest.fcf > 0 ? "latest" : "average";
-
   return {
     basis,
     assumptions: {
-      baseFcf: baseFcfFor(history, basis) ?? 0,
+      baseFcf: startingFcf,
       growth: round(growth),
       terminalGrowth: DEFAULT_TERMINAL_GROWTH,
       riskFree: round(riskFree),

@@ -71,7 +71,9 @@ export default function Worksheet({ data }: { data: Fundamentals }) {
           <div className="summary-figures">
             <div className="figure">
               <span className="figure-label">Estimated value per share</span>
-              <span className="figure-num figure-value">{money(r.perShare, { compact: false })}</span>
+              <span className={`figure-num ${r.perShare > 0 ? "figure-value" : "figure-overvalued"}`}>
+                {money(r.perShare, { compact: false })}
+              </span>
             </div>
             <div className="figure">
               <span className="figure-label">Market price</span>
