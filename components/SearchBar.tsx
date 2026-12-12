@@ -65,7 +65,7 @@ export default function SearchBar({
       }}
     >
       <label htmlFor="ticker" className="search-label">
-        Ticker
+        Ticker or company name
       </label>
       <div className="search-field">
         <input
