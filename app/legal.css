@@ -1,0 +1,14 @@
+/* Legal pages and footer links. Kept apart from globals.css so it doesn't touch the main design. */
+.colophon-links { margin-top: 8px !important; }
+.colophon-links a { color: var(--ink-2); text-decoration: underline; text-underline-offset: 2px; margin-right: 16px; }
+.colophon-links a:hover { color: var(--ink); }
+.legal { max-width: 72ch; margin-top: 40px; }
+.legal h1 { font-size: 36px; line-height: 1.15; font-weight: 500; margin: 0 0 6px; }
+.legal h2 { font-size: 22px; font-weight: 600; margin: 32px 0 8px; }
+.legal p, .legal li { font-size: 17px; line-height: 1.6; color: var(--ink-2); }
+.legal ul { padding-left: 22px; }
+.legal a { color: var(--ink); }
+.legal .legal-date { font-size: 15px; color: var(--ink-3); margin: 0 0 24px; }
+.legal table { border-collapse: collapse; width: 100%; font-size: 15.5px; margin: 8px 0 16px; }
+.legal th, .legal td { text-align: left; vertical-align: top; border-bottom: 1px solid var(--rule); padding: 8px 12px 8px 0; color: var(--ink-2); }
+.legal th { color: var(--ink); font-weight: 600; }

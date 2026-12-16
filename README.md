@@ -30,6 +30,10 @@ Both stay on the server. The browser only ever talks to this app's own `/api` ro
 3. Under **Environment Variables**, add `FINNHUB_API_KEY` and `SEC_USER_AGENT` with the same values as your `.env.local`.
 4. Click **Deploy**. Later pushes to `main` redeploy automatically.
 
+## Before launch
+
+Fill in every `[FILL IN]` in `lib/site.ts` (owner, contact email, governing law, effective date), `LICENSE` and `SECURITY.md`. The privacy policy (`/privacy`) and terms (`/terms`) read from `lib/site.ts`. See `docs/LAUNCH-REVIEW.md` for the full security and legal review.
+
 ## How it's built
 
 ```

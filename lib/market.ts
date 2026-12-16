@@ -4,20 +4,22 @@
  *  - The risk-free rate is the 10-year Treasury yield, published daily by the
  *    US Treasury as a CSV (no key needed).
  */
-import { ConfigError } from "./edgar";
+import { ConfigError, UpstreamError } from "./edgar";
 
 const FINNHUB = "https://finnhub.io/api/v1";
 
 async function finnhub<T>(path: string): Promise<T> {
   const key = process.env.FINNHUB_API_KEY;
   if (!key) throw new ConfigError("FINNHUB_API_KEY is not set. See .env.example.");
-  const sep = path.includes("?") ? "&" : "?";
-  const res = await fetch(`${FINNHUB}${path}${sep}token=${encodeURIComponent(key)}`, {
+  // The key goes in a header, not the URL, so it can't end up in logs or error messages.
+  const res = await fetch(`${FINNHUB}${path}`, {
+    headers: { "X-Finnhub-Token": key },
     next: { revalidate: 300 },
+    signal: AbortSignal.timeout(10_000),
   });
   if (res.status === 401 || res.status === 403) throw new ConfigError("Finnhub rejected the API key.");
-  if (res.status === 429) throw new Error("Finnhub rate limit reached. Wait a minute and try again.");
-  if (!res.ok) throw new Error(`Finnhub returned ${res.status} for ${path.split("?")[0]}`);
+  if (res.status === 429) throw new UpstreamError("The price service is busy. Wait a minute and try again.");
+  if (!res.ok) throw new UpstreamError("The price service is having trouble right now. Try again in a moment.");
   return (await res.json()) as T;
 }
 
