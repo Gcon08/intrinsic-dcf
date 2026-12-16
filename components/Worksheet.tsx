@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import { FORECAST_YEARS, impliedGrowth, runDcf, sensitivity, STAGE_ONE_YEARS, type Assumptions } from "@/lib/dcf";
 import { baseFcfFor, buildHistory, deriveDefaults, fcfCagr, revenueCagr, type FcfBasis } from "@/lib/defaults";
 import { billions, longDate, money, pct, shares, signedPct } from "@/lib/format";
-import { explain, verdictFor, VERDICT_LABEL } from "@/lib/narrative";
+import { explain, verdictFor } from "@/lib/narrative";
 import type { Fundamentals } from "@/lib/types";
 import { Bridge, CashFlowChart, RangeLine, SensitivityTable } from "./Charts";
 import Control from "./Control";
@@ -55,34 +55,39 @@ export default function Worksheet({ data }: { data: Fundamentals }) {
       {/* ---------- Summary ---------- */}
       <header className="summary">
         <div className="summary-id">
-          <p className="eyebrow">
-            {data.exchange ? `${data.exchange} · ` : ""}
-            {data.ticker}
-            {data.source === "sample" && <span className="tag">sample data</span>}
-          </p>
-          <h2 className="company">{data.name}</h2>
+          <h2 className="company">
+            {data.name} <span className="company-ticker">{data.ticker}</span>
+          </h2>
           <p className="asof">
-            Price {data.source === "sample" ? "fixed for the example" : `as of ${longDate(data.priceAsOf)}`} · Latest
-            annual filing: fiscal {lastYear}
+            {data.exchange && <>Listed on {data.exchange}. </>}
+            Latest annual filing is fiscal {lastYear}; price{" "}
+            {data.source === "sample" ? "fixed for the example" : `as of ${longDate(data.priceAsOf)}`}.
+            {data.source === "sample" && <span className="tag">Sample data</span>}
           </p>
         </div>
 
         {r ? (
-          <div className="summary-figures">
-            <div className="figure">
-              <span className="figure-label">Estimated value per share</span>
-              <span className={`figure-num ${r.perShare > 0 ? "figure-value" : "figure-overvalued"}`}>
+          <div className="answer">
+            <div className="answer-box">
+              <span className="answer-label">Estimated value per share</span>
+              <span className={`answer-num ${r.perShare > 0 ? "" : "is-negative"}`}>
                 {money(r.perShare, { compact: false })}
               </span>
             </div>
-            <div className="figure">
-              <span className="figure-label">Market price</span>
-              <span className="figure-num">{money(data.price, { compact: false })}</span>
-            </div>
-            <div className="figure">
-              <span className="figure-label">{verdict && VERDICT_LABEL[verdict]}</span>
-              <span className={`figure-num figure-${verdict}`}>{signedPct(r.upside)}</span>
-            </div>
+            <p className="answer-vs">
+              against a market price of <span className="num">{money(data.price, { compact: false })}</span>.{" "}
+              {verdict === "fair" ? (
+                <>
+                  That&rsquo;s close, <span className="num">{signedPct(r.upside)}</span> from the price.
+                </>
+              ) : (
+                <>
+                  The estimate is{" "}
+                  <span className={`num gap-${verdict}`}>{pct(Math.abs(r.upside), 0)} {r.upside < 0 ? "below" : "above"}</span>{" "}
+                  what the market is paying.
+                </>
+              )}
+            </p>
           </div>
         ) : (
           <p className="warn">
@@ -193,8 +198,8 @@ export default function Worksheet({ data }: { data: Fundamentals }) {
             year would understate the company.
           </p>
           <p>
-            The small dark bars show what each future year&rsquo;s cash is worth in today&rsquo;s money. Notice how they
-            shrink even as the cash grows: that&rsquo;s discounting, step 3.
+            The blue bars inside each forecast year show what that year&rsquo;s cash is worth in today&rsquo;s money.
+            They shrink even as the cash grows. That&rsquo;s discounting, which steps 3 and 5 work through.
           </p>
         </Margin>
       </Step>
@@ -228,7 +233,7 @@ export default function Worksheet({ data }: { data: Fundamentals }) {
                 name="Weights"
                 expr={
                   <>
-                    {money(r.wacc.marketCap)} equity · {money(data.totalDebt)} debt
+                    {money(r.wacc.marketCap)} equity, {money(data.totalDebt)} debt
                   </>
                 }
                 result={`${pct(r.wacc.equityWeight, 0)} / ${pct(r.wacc.debtWeight, 0)}`}

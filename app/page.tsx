@@ -60,15 +60,24 @@ function Home() {
         <a className="wordmark" href="/">
           Intrinsic
         </a>
-        <span className="masthead-sub">a discounted cash flow worksheet</span>
-        <span className="masthead-src">Filings from SEC EDGAR · prices from Finnhub</span>
+        <dl className="pad-fields">
+          <div>
+            <dt>Figures from</dt>
+            <dd>10-K filings on SEC EDGAR</dd>
+          </div>
+          <div>
+            <dt>Prices from</dt>
+            <dd>Finnhub</dd>
+          </div>
+        </dl>
       </header>
 
       <section className={idle ? "intro intro-full" : "intro intro-compact"}>
         {idle && (
-          <h1 className="intro-title">
-            What is a business worth if you only count the cash it will hand back?
-          </h1>
+          <p className="intro-lede">
+            Value a public company from its own filings, one line at a time. Every assumption is written out, and you
+            can change any of them.
+          </p>
         )}
         <SearchBar onSubmit={go} initial={current ?? ""} compact={!idle} />
         {idle && (
@@ -82,7 +91,7 @@ function Home() {
 
       {idle && (
         <section className="method">
-          <h2 className="method-title">How the worksheet works</h2>
+          <h2 className="method-title">What the worksheet does, in order</h2>
           <ol className="method-list">
             <li><b>Cash produced.</b> Five years of free cash flow, read straight from the company&rsquo;s 10-K filings.</li>
             <li><b>Growth.</b> A rate for the next five years, easing down to a long-run rate by year ten.</li>
