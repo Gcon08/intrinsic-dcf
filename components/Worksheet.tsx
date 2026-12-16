@@ -198,8 +198,8 @@ export default function Worksheet({ data }: { data: Fundamentals }) {
             year would understate the company.
           </p>
           <p>
-            The small dark bars show what each future year&rsquo;s cash is worth in today&rsquo;s money. Notice how they
-            shrink even as the cash grows: that&rsquo;s discounting, step 3.
+            The blue bars inside each forecast year show what that year&rsquo;s cash is worth in today&rsquo;s money.
+            They shrink even as the cash grows. That&rsquo;s discounting, which steps 3 and 5 work through.
           </p>
         </Margin>
       </Step>

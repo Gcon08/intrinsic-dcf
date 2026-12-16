@@ -17,7 +17,7 @@ export function CashFlowChart({
 }) {
   const W = 720;
   const H = 280;
-  const pad = { l: 52, r: 8, t: 18, b: 34 };
+  const pad = { l: 52, r: 112, t: 18, b: 34 };
   const hist = history.filter((h) => h.fcf != null).map((h) => ({ year: h.year, fcf: h.fcf! }));
   const proj = projection.map((p) => ({ year: lastYear + p.year, fcf: p.fcf, pv: p.presentValue }));
   const all = [...hist.map((h) => h.fcf), ...proj.map((p) => p.fcf), ...proj.map((p) => p.pv)];
@@ -74,12 +74,20 @@ export function CashFlowChart({
             </g>
           );
         })}
+        {proj.length > 0 && (() => {
+          const i = hist.length + proj.length - 1;
+          const last = proj.at(-1)!;
+          const lx = x(i) + bw + 8;
+          const yF = y(last.fcf);
+          const yP = Math.max(y(last.pv), yF + 30);
+          return (
+            <g className="direct-labels">
+              <text x={lx} y={yF + 4} className="chart-note">forecast</text>
+              <text x={lx} y={yP + 4} className="chart-note chart-note-pv">worth today</text>
+            </g>
+          );
+        })()}
       </svg>
-      <figcaption className="legend">
-        <span><i className="key key-actual" /> Reported free cash flow</span>
-        <span><i className="key key-projected" /> Projected</span>
-        <span><i className="key key-pv" /> What each projected year is worth today</span>
-      </figcaption>
     </figure>
   );
 }
