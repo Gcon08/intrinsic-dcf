@@ -90,8 +90,12 @@ export default function SearchBar({
           placeholder="AAPL"
           autoComplete="off"
           spellCheck={false}
+          role="combobox"
           aria-autocomplete="list"
           aria-controls="ticker-suggestions"
+          aria-expanded={open && hits.length > 0}
+          aria-activedescendant={open && active >= 0 && hits[active] ? `sugg-${active}` : undefined}
+          maxLength={60}
         />
         <button type="submit" className="search-go">
           Value it
@@ -101,6 +105,7 @@ export default function SearchBar({
             {hits.map((h, i) => (
               <li
                 key={h.ticker}
+                id={`sugg-${i}`}
                 role="option"
                 aria-selected={i === active}
                 className={i === active ? "is-active" : undefined}

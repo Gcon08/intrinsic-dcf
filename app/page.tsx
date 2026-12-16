@@ -3,6 +3,7 @@
 import { Suspense, useCallback, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import SearchBar from "@/components/SearchBar";
+import SiteFooter from "@/components/SiteFooter";
 import Worksheet from "@/components/Worksheet";
 import type { Fundamentals } from "@/lib/types";
 
@@ -107,7 +108,7 @@ function Home() {
           <p>{state.message}</p>
           {state.setup ? (
             <p className="status-small">
-              The live data sources aren&rsquo;t configured yet. Follow the setup steps in the README, or{" "}
+              Live company data isn&rsquo;t available right now. Try again later, or{" "}
               <button onClick={() => go("sample")}>open the worked example</button> in the meantime.
             </p>
           ) : (
@@ -121,12 +122,7 @@ function Home() {
 
       {state.kind === "ready" && <Worksheet key={state.data.ticker + state.data.source} data={state.data} />}
 
-      <footer className="colophon">
-        <p>
-          A model, not advice. Every number on this page depends on assumptions you can change, and the filings it
-          reads can be incomplete. Check the figures against the company&rsquo;s 10-K before relying on them.
-        </p>
-      </footer>
+      <SiteFooter />
     </div>
   );
 }

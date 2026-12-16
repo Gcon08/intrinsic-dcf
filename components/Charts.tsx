@@ -145,7 +145,7 @@ export function RangeLine({ value, price, lo, hi }: { value: number; price: numb
   const flipValue = (near && value < price) || frac(value) > 0.72;
   const flipPrice = (near && price < value) || frac(price) > 0.72;
   return (
-    <div className="rangeline" aria-label={`Estimated value ${money(value, { compact: false })}, price ${money(price, { compact: false })}`}>
+    <div className="rangeline" role="img" aria-label={`Estimated value ${money(value, { compact: false })}, price ${money(price, { compact: false })}`}>
       <div className="rl-track">
         <span className="rl-band" style={{ left: p(lo), width: `calc(${p(hi)} - ${p(lo)})` }} />
         <span className="rl-mark rl-value" style={{ left: p(value) }}>

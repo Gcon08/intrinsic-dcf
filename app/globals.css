@@ -9,7 +9,7 @@
   --paper-deep: #ebe5d6;
   --ink: #1d1b17;
   --ink-2: #4a463e;
-  --ink-3: #7c766a;
+  --ink-3: #665f54; /* 4.5:1 or better on paper, paper-deep and highlighter (WCAG AA) */
   --rule: #d8d0bf;
   --rule-strong: #b9b09c;
   --good: #2e5b3c;

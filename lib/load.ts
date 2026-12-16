@@ -1,6 +1,7 @@
 import {
   companyFactsFor,
   extract,
+  findFiler,
   filesUnderIfrs,
   isBank,
   mergeFacts,
@@ -20,6 +21,8 @@ export async function loadFundamentals(rawTicker: string): Promise<Fundamentals>
   // Finnhub writes share classes with a dot (BRK.B); the SEC with a dash (BRK-B).
   const ticker = secSymbol(cleaned).replace(/-/g, ".");
 
+  // Check the symbol against the SEC's list first, so made-up tickers never spend Finnhub calls.
+  await findFiler(ticker);
   const [ownFacts, market, rf] = await Promise.all([
     companyFactsFor(ticker),
     marketSnapshot(ticker),

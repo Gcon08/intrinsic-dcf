@@ -9,6 +9,7 @@
  * common tags in priority order and merge them year by year.
  */
 import type { SearchHit, YearRow } from "./types";
+import { makeThrottle } from "./ratelimit";
 
 type Fact = {
   start?: string;
@@ -352,10 +353,16 @@ function userAgent() {
 
 export class ConfigError extends Error {}
 export class NotFoundError extends Error {}
+/** A failure upstream whose message is written for visitors and safe to show them. */
+export class UpstreamError extends Error {}
+
+// SEC fair-access policy: no more than 10 requests a second. Stay well under it.
+const secThrottle = makeThrottle(5);
 
 /** GET from the SEC, retrying once on rate limiting or a server hiccup. */
 async function secFetch(url: string): Promise<Response> {
   for (let attempt = 0; ; attempt++) {
+    await secThrottle();
     const res = await fetch(url, {
       headers: { "User-Agent": userAgent() },
       cache: "no-store", // company facts files can be 10MB+, too big for Next's data cache
@@ -365,7 +372,7 @@ async function secFetch(url: string): Promise<Response> {
       await new Promise((r) => setTimeout(r, 1200));
       continue;
     }
-    if (res.status === 429) throw new Error("The SEC is limiting requests right now. Wait a minute and try again.");
+    if (res.status === 429) throw new UpstreamError("The SEC is limiting requests right now. Wait a minute and try again.");
     return res;
   }
 }
@@ -409,7 +416,8 @@ const factsCache = new Map<number, { at: number; facts: CompanyFacts }>();
 /** SEC writes share classes with a dash (BRK-B); people type BRK.B, BRK/B or BRK B. */
 export const secSymbol = (t: string) => t.trim().toUpperCase().replace(/[./ ]/g, "-");
 
-export async function companyFactsFor(ticker: string): Promise<CompanyFacts> {
+/** Throws NotFoundError unless the symbol is on the SEC's list of filers. */
+export async function findFiler(ticker: string): Promise<TickerEntry> {
   const list = await tickerList();
   const entry = list.find((e) => e.ticker === secSymbol(ticker));
   if (!entry) {
@@ -421,11 +429,17 @@ export async function companyFactsFor(ticker: string): Promise<CompanyFacts> {
         : `No SEC filer found for ${ticker.toUpperCase()}. Check the symbol, or search by company name.`,
     );
   }
+  return entry;
+}
+
+export async function companyFactsFor(ticker: string): Promise<CompanyFacts> {
+  const entry = await findFiler(ticker);
   const cached = factsCache.get(entry.cik_str);
   if (cached && Date.now() - cached.at < 6 * 3600_000) return cached.facts;
   const facts = await factsByCik(entry.cik_str);
   if (!facts) throw new NotFoundError(`${ticker.toUpperCase()} has no XBRL financial data at the SEC.`);
-  if (factsCache.size > 50) factsCache.clear();
+  // Each parsed file can be tens of MB; keep the cache small so one instance can't run out of memory.
+  if (factsCache.size > 20) factsCache.clear();
   factsCache.set(entry.cik_str, { at: Date.now(), facts });
   return facts;
 }
